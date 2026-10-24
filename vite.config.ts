@@ -3,6 +3,14 @@ import { defineConfig } from 'vitest/config'
 import { execFileSync } from 'node:child_process'
 import { serviceWorker } from './build/sw-plugin.ts'
 
+const git = (...args: string[]): string | null => {
+  try {
+    return execFileSync('git', args, { encoding: 'utf8' }).trim()
+  } catch {
+    return null
+  }
+}
+
 /**
  * The commit a build came from, as the version shown in About.
  *
@@ -10,21 +18,27 @@ import { serviceWorker } from './build/sw-plugin.ts'
  * that actually tells two builds apart. `-dirty` marks a build made with
  * uncommitted changes, which is then not quite that commit.
  */
-function buildVersion(): string {
-  try {
-    return execFileSync('git', ['describe', '--always', '--dirty'], {
-      encoding: 'utf8',
-    }).trim()
-  } catch {
-    return 'unknown'
-  }
-}
+const version = git('describe', '--always', '--dirty') ?? 'unknown'
+
+/**
+ * The commit's own time for a clean build, and the clock only for a dirty one.
+ *
+ * Stamping the clock into every build would make two builds of one commit
+ * differ, which breaks the smoke test's comparison of the live shell with a
+ * fresh build of dist/, and gives every deploy a new precache even when nothing
+ * changed. A dirty build is not reproducible anyway, so it gets the real time.
+ */
+const committed = git('log', '-1', '--format=%cI')
+const stamp =
+  version.endsWith('-dirty') || committed === null
+    ? new Date()
+    : new Date(committed)
 
 export default defineConfig({
   plugins: [svelte(), serviceWorker()],
   define: {
-    __APP_VERSION__: JSON.stringify(buildVersion()),
-    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    __APP_VERSION__: JSON.stringify(version),
+    __BUILD_TIME__: JSON.stringify(stamp.toISOString()),
   },
   server: {
     // Expose on the LAN so the app can be opened from outside this VM, and on

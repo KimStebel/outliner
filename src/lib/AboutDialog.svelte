@@ -14,6 +14,10 @@
 
   let dialog: HTMLDialogElement | undefined = $state()
 
+  // A clean build carries its commit's time rather than the clock's (see
+  // vite.config.ts), so it is labelled as such rather than passed off as when
+  // it was built.
+  const timeLabel = __APP_VERSION__.endsWith('-dirty') ? 'Built' : 'Committed'
   const built = new Date(__BUILD_TIME__)
   // In the viewer's own time zone, which is the one they will compare it to.
   const builtLabel = Number.isNaN(built.getTime())
@@ -36,7 +40,7 @@
   <dl>
     <dt>Version</dt>
     <dd><code>{__APP_VERSION__}</code></dd>
-    <dt>Built</dt>
+    <dt>{timeLabel}</dt>
     <dd><time datetime={__BUILD_TIME__}>{builtLabel}</time></dd>
   </dl>
 

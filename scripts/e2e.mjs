@@ -1131,8 +1131,8 @@ check(
   aboutText,
 )
 check(
-  'and when it was built',
-  !/Built\s*Invalid Date/.test(aboutText) && /Built\s*\S/.test(aboutText),
+  'and when it was built or committed',
+  !/Invalid Date/.test(aboutText) && /(Built|Committed)\s*\S/.test(aboutText),
   aboutText,
 )
 await page.keyboard.press('Escape')
