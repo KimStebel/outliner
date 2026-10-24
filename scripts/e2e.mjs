@@ -1351,6 +1351,22 @@ check(
   await page.locator('.bar button[aria-label="Outdent"]').isDisabled(),
 )
 
+console.log('\ndragging inside a zoom stays inside it')
+await page.evaluate(() => document.activeElement?.blur())
+// Well past the top of the view, which outside a zoom would mean the first
+// item of the whole document.
+await dragRow(page, 'Tap a bullet with children to fold it', { dy: -260 })
+equal(
+  'a drag to the top makes it the first child of the zoomed item',
+  await outlineOf(page),
+  [
+    'Tap a bullet with children to fold it',
+    'Return starts a new item',
+    'Tab indents, Shift-Tab outdents',
+    'Backspace at the start joins to the item above',
+  ],
+)
+
 console.log('\nzooming out again')
 await page.locator('nav button', { hasText: 'All items' }).click()
 await page.waitForTimeout(150)

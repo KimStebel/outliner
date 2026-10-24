@@ -436,6 +436,7 @@
       candidates,
       gapIndex,
       draggedDepth + shift,
+      zoomRootId,
     )
     dropTarget = target
 
