@@ -1087,7 +1087,7 @@ check('it opens', await page.locator('[role=menu]').isVisible())
 equal(
   'holding what is used rarely',
   await page.locator('[role=menuitem]').allTextContents(),
-  ['Import…'],
+  ['Import…', 'About'],
 )
 // Undo and redo are used constantly, so they stay on the header itself.
 check(
@@ -1119,11 +1119,30 @@ check(
   (await page.locator('[role=menu]').count()) === 0,
 )
 
+console.log('\nabout')
+await trigger.click()
+await page.locator('[role=menuitem]', { hasText: 'About' }).click()
+const about = page.locator('dialog[open]')
+check('it opens from the menu', await about.isVisible())
+const aboutText = await about.textContent()
+check(
+  'it names the commit the build came from',
+  /Version\s*[0-9a-f]{7}/.test(aboutText),
+  aboutText,
+)
+check(
+  'and when it was built',
+  !/Built\s*Invalid Date/.test(aboutText) && /Built\s*\S/.test(aboutText),
+  aboutText,
+)
+await page.keyboard.press('Escape')
+check('Escape closes it', (await page.locator('dialog[open]').count()) === 0)
+
 console.log('\nmarkdown import')
 await resetDocument(page)
 const beforeImport = (await outlineOf(page)).length
 await openImport(page)
-check('the dialog opens', await page.locator('dialog').isVisible())
+check('the dialog opens', await page.locator('dialog:has(textarea)').isVisible())
 check(
   'the import button is inert with nothing to import',
   await page.locator('dialog .primary').isDisabled(),
@@ -1142,7 +1161,10 @@ check(
 )
 await page.locator('dialog .primary').click()
 await page.waitForTimeout(150)
-check('the dialog closes', !(await page.locator('dialog').isVisible()))
+check(
+  'the dialog closes',
+  !(await page.locator('dialog:has(textarea)').isVisible()),
+)
 
 const imported = await outlineOf(page)
 equal(

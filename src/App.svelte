@@ -6,6 +6,7 @@
   import { welcomeDoc } from './lib/welcome'
   import { randomId } from './lib/id'
   import ImportDialog from './lib/ImportDialog.svelte'
+  import AboutDialog from './lib/AboutDialog.svelte'
   import Menu from './lib/Menu.svelte'
   import Breadcrumb from './lib/Breadcrumb.svelte'
   import type { ItemId } from './lib/model'
@@ -60,6 +61,7 @@
   }
 
   let importing = $state(false)
+  let showingAbout = $state(false)
 
   /**
    * The overflow menu's contents: things reached rarely enough not to earn a
@@ -68,6 +70,7 @@
    */
   const menuItems = $derived([
     { label: 'Import…', onselect: () => (importing = true) },
+    { label: 'About', onselect: () => (showingAbout = true) },
   ])
 
   /**
@@ -292,6 +295,8 @@
   onimport={handleImport}
   onclose={() => (importing = false)}
 />
+
+<AboutDialog open={showingAbout} onclose={() => (showingAbout = false)} />
 
 <Outline
   {store}

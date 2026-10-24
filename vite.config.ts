@@ -1,9 +1,31 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig } from 'vitest/config'
+import { execFileSync } from 'node:child_process'
 import { serviceWorker } from './build/sw-plugin.ts'
+
+/**
+ * The commit a build came from, as the version shown in About.
+ *
+ * package.json's version is never bumped, so the commit is the only thing
+ * that actually tells two builds apart. `-dirty` marks a build made with
+ * uncommitted changes, which is then not quite that commit.
+ */
+function buildVersion(): string {
+  try {
+    return execFileSync('git', ['describe', '--always', '--dirty'], {
+      encoding: 'utf8',
+    }).trim()
+  } catch {
+    return 'unknown'
+  }
+}
 
 export default defineConfig({
   plugins: [svelte(), serviceWorker()],
+  define: {
+    __APP_VERSION__: JSON.stringify(buildVersion()),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   server: {
     // Expose on the LAN so the app can be opened from outside this VM, and on
     // a real phone — touch gestures and the virtual keyboard cannot be trusted
