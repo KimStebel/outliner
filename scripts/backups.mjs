@@ -73,11 +73,18 @@ function listing(prefix) {
   const xml = r2(
     `${BUCKET}?list-type=2&prefix=${encodeURIComponent(prefix)}&max-keys=1000`,
   ).toString('utf8')
+  // Field by field within each <Contents>, because the order is not fixed:
+  // R2 puts <Size> before <LastModified>, and a pattern that assumed
+  // otherwise matched nothing at all.
   const objects = []
-  const pattern =
-    /<Key>([^<]+)<\/Key>\s*<LastModified>([^<]+)<\/LastModified>\s*(?:<ETag>[^<]*<\/ETag>\s*)?<Size>(\d+)<\/Size>/g
-  for (const [, key, modified, size] of xml.matchAll(pattern)) {
-    objects.push({ key, modified: new Date(modified), size: Number(size) })
+  for (const [, entry] of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+    const field = (name) =>
+      entry.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1]
+    objects.push({
+      key: field('Key'),
+      modified: new Date(field('LastModified')),
+      size: Number(field('Size')),
+    })
   }
   return objects.sort((a, b) => a.key.localeCompare(b.key))
 }
