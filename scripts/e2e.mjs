@@ -1087,7 +1087,7 @@ check('it opens', await page.locator('[role=menu]').isVisible())
 equal(
   'holding what is used rarely',
   await page.locator('[role=menuitem]').allTextContents(),
-  ['Import…', 'About'],
+  ['Import…', 'Export…', 'About'],
 )
 // Undo and redo are used constantly, so they stay on the header itself.
 check(
@@ -1142,13 +1142,16 @@ console.log('\nmarkdown import')
 await resetDocument(page)
 const beforeImport = (await outlineOf(page)).length
 await openImport(page)
-check('the dialog opens', await page.locator('dialog:has(textarea)').isVisible())
+check(
+  'the dialog opens',
+  await page.locator('dialog:has-text("Import markdown")').isVisible(),
+)
 check(
   'the import button is inert with nothing to import',
-  await page.locator('dialog .primary').isDisabled(),
+  await page.locator('dialog:has-text("Import markdown") .primary').isDisabled(),
 )
 
-await page.locator('dialog textarea').fill(`# Trip
+await page.locator('dialog:has-text("Import markdown") textarea').fill(`# Trip
 - passport
   - renew it
 - tickets
@@ -1156,14 +1159,16 @@ await page.locator('dialog textarea').fill(`# Trip
 - keys`)
 check(
   'it counts what will be added',
-  (await page.locator('dialog .primary').textContent())?.includes('6 items'),
-  await page.locator('dialog .primary').textContent(),
+  (
+    await page.locator('dialog:has-text("Import markdown") .primary').textContent()
+  )?.includes('6 items'),
+  await page.locator('dialog:has-text("Import markdown") .primary').textContent(),
 )
-await page.locator('dialog .primary').click()
+await page.locator('dialog:has-text("Import markdown") .primary').click()
 await page.waitForTimeout(150)
 check(
   'the dialog closes',
-  !(await page.locator('dialog:has(textarea)').isVisible()),
+  !(await page.locator('dialog:has-text("Import markdown")').isVisible()),
 )
 
 const imported = await outlineOf(page)
@@ -1184,15 +1189,17 @@ check(
 
 console.log('\ncancelling an import changes nothing')
 await openImport(page)
-await page.locator('dialog textarea').fill('- nope')
-await page.locator('dialog .ghost').click()
+await page.locator('dialog:has-text("Import markdown") textarea').fill('- nope')
+await page.locator('dialog:has-text("Import markdown") .ghost').click()
 await page.waitForTimeout(100)
 check('the document is untouched', (await outlineOf(page)).length === beforeImport)
 
 console.log('\nan imported link is clickable')
 await openImport(page)
-await page.locator('dialog textarea').fill('- docs https://imported.test/page')
-await page.locator('dialog .primary').click()
+await page
+  .locator('dialog:has-text("Import markdown") textarea')
+  .fill('- docs https://imported.test/page')
+await page.locator('dialog:has-text("Import markdown") .primary').click()
 await page.waitForTimeout(200)
 check(
   'the URL from the import rendered as a link',
@@ -1202,6 +1209,75 @@ check(
     )
   ).includes('https://imported.test/page'),
 )
+
+console.log('\nmarkdown export')
+await resetDocument(page)
+const exportDialog = page.locator('dialog:has-text("Export markdown")')
+async function openExport() {
+  await page.locator('header [aria-haspopup="menu"]').click()
+  await page.locator('[role=menuitem]', { hasText: 'Export' }).click()
+}
+await openExport()
+check('the dialog opens', await exportDialog.isVisible())
+const wholeExport = await exportDialog.locator('textarea').inputValue()
+check(
+  'it is the whole document as a nested list',
+  wholeExport.startsWith('- Welcome\n  - Return starts a new item\n') &&
+    wholeExport.includes('\n- Try it\n'),
+  JSON.stringify(wholeExport),
+)
+const [wholeDownload] = await Promise.all([
+  page.waitForEvent('download'),
+  exportDialog.locator('button', { hasText: 'Download' }).click(),
+])
+check(
+  'the download is named for the outline',
+  wholeDownload.suggestedFilename() === 'outline.md',
+  wholeDownload.suggestedFilename(),
+)
+const downloaded = readFileSync(await wholeDownload.path(), 'utf8')
+check('and holds exactly what is shown', downloaded === wholeExport)
+await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+await exportDialog.locator('button', { hasText: 'Copy' }).click()
+await page.waitForTimeout(100)
+check(
+  'Copy puts it on the clipboard',
+  (await page.evaluate(() => navigator.clipboard.readText())) === wholeExport,
+)
+check(
+  'and says so',
+  (await exportDialog.locator('button', { hasText: 'Copied' }).count()) === 1,
+)
+await page.keyboard.press('Escape')
+check('Escape closes it', !(await exportDialog.isVisible()))
+
+console.log('\nexporting a zoomed view exports that subtree')
+await page.locator('.row', { hasText: 'Welcome' }).first().locator('.dot').click()
+await page.waitForTimeout(150)
+await openExport()
+const zoomedExport = await exportDialog.locator('textarea').inputValue()
+check(
+  'it is headed by the zoomed item',
+  zoomedExport.startsWith('# Welcome\n- Return starts a new item\n'),
+  JSON.stringify(zoomedExport),
+)
+check(
+  'and leaves out what is outside it',
+  !zoomedExport.includes('Try it'),
+  JSON.stringify(zoomedExport),
+)
+const [zoomedDownload] = await Promise.all([
+  page.waitForEvent('download'),
+  exportDialog.locator('button', { hasText: 'Download' }).click(),
+])
+check(
+  'the download is named for the zoomed item',
+  zoomedDownload.suggestedFilename() === 'Welcome.md',
+  zoomedDownload.suggestedFilename(),
+)
+await exportDialog.locator('button', { hasText: 'Close' }).click()
+await page.locator('nav button', { hasText: 'All items' }).click()
+await page.waitForTimeout(150)
 
 console.log('\ncollapse all')
 await resetDocument(page)

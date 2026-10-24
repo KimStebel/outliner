@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { countNodes, parseMarkdown, type ParsedNode } from './markdown'
-import { docFromOutline, outline, outlineOf } from './test-utils'
+import { countNodes, parseMarkdown, toMarkdown, type ParsedNode } from './markdown'
+import { docFromOutline, idOf, outline, outlineOf } from './test-utils'
 import { DocStore } from './store'
 import { createSequentialIds } from './id'
 import { validateDoc } from './ops'
@@ -176,5 +176,60 @@ describe('importMarkdown', () => {
     expect(store.importMarkdown('\n\n---\n')).toBe(0)
     expect(store.undoDepth).toBe(0)
     expect(outlineOf(store.doc)).toBe('existing')
+  })
+})
+
+describe('toMarkdown', () => {
+  const doc = docFromOutline(outline`
+    Trip
+      passport
+        renew
+      > tickets
+        train
+    Chores
+  `)
+
+  it('writes the whole document as a nested bullet list', () => {
+    expect(toMarkdown(doc)).toBe(
+      '- Trip\n  - passport\n    - renew\n  - tickets\n    - train\n- Chores\n',
+    )
+  })
+
+  it('includes what is folded, since folding only hides', () => {
+    expect(toMarkdown(doc)).toContain('    - train')
+  })
+
+  it('heads a subtree with its own item', () => {
+    expect(toMarkdown(doc, idOf(doc, 'Trip'))).toBe(
+      '# Trip\n- passport\n  - renew\n- tickets\n  - train\n',
+    )
+  })
+
+  it('reads back as the same tree', () => {
+    expect(shape(parseMarkdown(toMarkdown(doc)))).toBe(
+      'Trip\n  passport\n    renew\n  tickets\n    train\nChores',
+    )
+  })
+
+  it('and a subtree reads back with its item as the parent', () => {
+    expect(shape(parseMarkdown(toMarkdown(doc, idOf(doc, 'Trip'))))).toBe(
+      'Trip\n  passport\n    renew\n  tickets\n    train',
+    )
+  })
+
+  it('keeps inline syntax and things that look like markers as text', () => {
+    const tricky = docFromOutline(outline`
+      **bold** and [a](https://example.com)
+      1. not a number
+      # not a heading
+      - not a bullet
+    `)
+    expect(shape(parseMarkdown(toMarkdown(tricky)))).toBe(
+      '**bold** and [a](https://example.com)\n1. not a number\n# not a heading\n- not a bullet',
+    )
+  })
+
+  it('exports an empty document as nothing', () => {
+    expect(toMarkdown(docFromOutline(''))).toBe('')
   })
 })

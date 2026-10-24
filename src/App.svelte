@@ -7,6 +7,8 @@
   import { randomId } from './lib/id'
   import ImportDialog from './lib/ImportDialog.svelte'
   import AboutDialog from './lib/AboutDialog.svelte'
+  import ExportDialog from './lib/ExportDialog.svelte'
+  import { toMarkdown } from './lib/markdown'
   import Menu from './lib/Menu.svelte'
   import Breadcrumb from './lib/Breadcrumb.svelte'
   import type { ItemId } from './lib/model'
@@ -64,12 +66,27 @@
   let showingAbout = $state(false)
 
   /**
+   * What the Export dialog shows, taken when it opens: of what is on screen,
+   * and fixed from then on, so an edit landing from another device cannot
+   * change it under a copy in progress.
+   */
+  let exported = $state<{ markdown: string; name: string } | null>(null)
+
+  function openExport(): void {
+    exported = {
+      markdown: toMarkdown(store.doc, zoomedInto ?? store.doc.rootId),
+      name: zoomedInto === null ? 'outline' : store.textOf(zoomedInto),
+    }
+  }
+
+  /**
    * The overflow menu's contents: things reached rarely enough not to earn a
    * permanent button. Undo, redo and fold-all stay outside it because they are
    * used constantly.
    */
   const menuItems = $derived([
     { label: 'Import…', onselect: () => (importing = true) },
+    { label: 'Export…', onselect: openExport },
     { label: 'About', onselect: () => (showingAbout = true) },
   ])
 
@@ -294,6 +311,13 @@
   open={importing}
   onimport={handleImport}
   onclose={() => (importing = false)}
+/>
+
+<ExportDialog
+  open={exported !== null}
+  markdown={exported?.markdown ?? ''}
+  name={exported?.name ?? ''}
+  onclose={() => (exported = null)}
 />
 
 <AboutDialog open={showingAbout} onclose={() => (showingAbout = false)} />

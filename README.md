@@ -659,13 +659,17 @@ arrive.
   `http`, `https` and `mailto` are allowed through; the scheme is checked by
   URL parsing, so a `javascript:` href can never reach the document. A URL
   typed just now becomes a link when the row loses focus.
-- **Markdown import** (header button) understands heading level and list
+- **Markdown import** (in the ... menu) understands heading level and list
   indentation as nesting, and also plain indented text. Items are appended, so
   an import can never destroy what is there, and the whole thing is one undo
   step. Inline syntax is kept verbatim: rows store what you see, so `**bold**`
   and `[label](url)` stay as written — the URL inside the latter is still
   clickable. Task markers `[ ]` / `[x]` are kept as text, since there is no
   done state to map them onto yet.
+- **Markdown export** (in the ... menu) is the reverse: what is on screen as a
+  nested bullet list, with folded items included. In a zoomed view the zoomed
+  item comes first as a heading, which an import reads back as the parent of
+  the rest, so importing an export gives back the same tree. Copy or download.
 - **On touch the fold chevron sits at the far end of the row**, opposite the
   zoom dot. Side by side a thumb catches the wrong one, and they do very
   different things — one folds in place, the other replaces the whole view.
@@ -727,7 +731,7 @@ own paste interception and suppression of the bold/italic/underline shortcuts.
 - [x] **4** Toolbar pinned above the virtual keyboard (indent/outdent)
 - [x] **3** Swipe-right to delete subtree (undo via header / Ctrl-Z)
 - [x] **5a** Collapse/expand with a chevron bullet
-- [x] Drag and drop to move and re-nest; links; markdown import
+- [x] Drag and drop to move and re-nest; links; markdown import and export
 - [x] **5b** Zoom into an item, with a breadcrumb
 - [x] **6** PWA manifest + offline install (perf pass skipped: fast enough)
 - [x] Deployed behind Caddy with https and HTTP/3

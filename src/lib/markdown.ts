@@ -1,11 +1,14 @@
 /**
- * Markdown to outline.
+ * Markdown to outline, and back.
  *
  * This is not a markdown renderer — rows hold plain text, so the job is only
  * to recover *structure*. Two things carry nesting in a markdown document and
  * both are honoured: heading level, and list indentation. Inline syntax is
  * left exactly as written, because the row stores what you see.
  */
+
+import type { Doc, ItemId } from './model'
+import { getItem } from './model'
 
 export interface ParsedNode {
   text: string
@@ -93,4 +96,33 @@ function widthOf(indent: string): number {
 /** Total nodes in a parsed forest, for reporting what an import will add. */
 export function countNodes(nodes: readonly ParsedNode[]): number {
   return nodes.reduce((total, node) => total + 1 + countNodes(node.children), 0)
+}
+
+/**
+ * Outline to markdown: the reverse of `parseMarkdown`, so that importing an
+ * export reproduces the same tree.
+ *
+ * Rows become a bullet list indented two spaces per level. Folded rows are
+ * included — folding hides, it does not exclude. Exporting from an item rather
+ * than the document root puts that item first as a heading, which the import
+ * reads back as the parent of everything below it.
+ */
+export function toMarkdown(doc: Doc, fromId: ItemId = doc.rootId): string {
+  const lines: string[] = []
+  if (fromId !== doc.rootId) lines.push(`# ${oneLine(getItem(doc, fromId).text)}`)
+
+  const walk = (parentId: ItemId, depth: number): void => {
+    for (const childId of getItem(doc, parentId).children) {
+      lines.push(`${'  '.repeat(depth)}- ${oneLine(getItem(doc, childId).text)}`)
+      walk(childId, depth + 1)
+    }
+  }
+  walk(fromId, 0)
+
+  return lines.length === 0 ? '' : `${lines.join('\n')}\n`
+}
+
+/** Rows are single-line already; this only guards the format if one is not. */
+function oneLine(text: string): string {
+  return text.replace(/\s*[\r\n]+\s*/g, ' ').trim()
 }
