@@ -300,9 +300,10 @@ sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" "mkdir -p $REMOTE_DIR/rauthy"
 # does not look at, and Rauthy only reconciles clients.json when it starts.
 #
 # By checksum, because the bootstrap directory is rebuilt above on every
-# deploy and its timestamps are always new. Then a file is only sent (`>f`)
-# when its content differs, and a timestamp or permission difference alone
-# does not restart Rauthy.
+# deploy and its timestamps are always new. Then a file is only sent when its
+# content differs, and a timestamp or permission difference alone does not
+# restart Rauthy. A file pushed to the server is itemized `<f`; `>f` is what
+# a local copy shows.
 RAUTHY_CHANGES=$(
   sshpass -e rsync -az --checksum --itemize-changes \
     -e "ssh ${SSH_OPTS[*]}" \
@@ -311,7 +312,7 @@ RAUTHY_CHANGES=$(
     -e "ssh ${SSH_OPTS[*]}" \
     "$BOOTSTRAP_DIR/" "$USER@$HOST:$REMOTE_DIR/rauthy/bootstrap/"
 )
-RAUTHY_CHANGES=$(grep -E '^(>f|\*deleting)' <<<"$RAUTHY_CHANGES" || true)
+RAUTHY_CHANGES=$(grep -E '^([<>]f|\*deleting)' <<<"$RAUTHY_CHANGES" || true)
 # Readable by the process that has to read it. Rauthy runs as 10001 and will
 # not read a file it has no access to — and says nothing when it cannot, so
 # the clients and the user were silently never created the first time this ran.
