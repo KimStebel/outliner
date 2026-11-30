@@ -276,10 +276,19 @@ await page
 // The app shell would have no email field and would be titled plain
 // "Outliner". Getting the provider's own page here is what proves the service
 // worker let the navigation through instead of answering it from cache.
+//
+// Waited for, then read once: Rauthy's login page sets its title after the
+// email field appears, so reading it straight away can catch the placeholder.
+await page
+  .waitForFunction(() => document.title.startsWith('Login'), null, {
+    timeout: 5_000,
+  })
+  .catch(() => {})
+const loginTitle = await page.title()
 check(
   'reaches the real login page, not the cached app shell',
-  (await page.title()).startsWith('Login'),
-  await page.title(),
+  loginTitle.startsWith('Login'),
+  loginTitle,
 )
 
 const appPassword = page.locator('input[type=password]')

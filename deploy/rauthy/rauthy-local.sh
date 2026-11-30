@@ -5,9 +5,8 @@
 #   ./deploy/rauthy/rauthy-local.sh            start (or leave running)
 #   ./deploy/rauthy/rauthy-local.sh --reset    throw the database away first
 #
-# --reset is needed more often than it sounds: bootstrap data is applied with a
-# plain INSERT against an empty database, so edits to bootstrap/*.json have no
-# effect on a database that already exists.
+# --reset is needed after changing the local user, who is only seeded into an
+# empty database. Clients are reconciled on every start and need no reset.
 set -euo pipefail
 
 cd "$(dirname "$0")"

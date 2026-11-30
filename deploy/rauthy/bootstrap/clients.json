@@ -20,5 +20,22 @@
     "challenges": ["S256"],
     "force_mfa": false,
     "client_uri": "https://outliner.stebel.kim"
+  },
+  {
+    "id": "nutrition",
+    "name": "Nutrition",
+    "secret": "generate",
+    "redirect_uris": ["https://nutrition.stebel.kim/oidc/callback"],
+    "allowed_origins": ["https://nutrition.stebel.kim"],
+    "enabled": true,
+    "flows_enabled": ["authorization_code"],
+    "access_token_alg": "EdDSA",
+    "id_token_alg": "EdDSA",
+    "auth_code_lifetime": 60,
+    "access_token_lifetime": 3600,
+    "scopes": ["openid", "email"],
+    "default_scopes": ["openid", "email"],
+    "force_mfa": false,
+    "client_uri": "https://nutrition.stebel.kim"
   }
 ]

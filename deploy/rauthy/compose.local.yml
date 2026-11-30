@@ -16,7 +16,7 @@
 
 services:
   rauthy:
-    image: ghcr.io/sebadob/rauthy:0.37.1
+    image: ghcr.io/sebadob/rauthy:0.38.0
     container_name: outliner-rauthy-local
     restart: unless-stopped
     ports:
@@ -28,9 +28,8 @@ services:
       # local user and a short-lived client for testing refreshes. Mounted at
       # the path config.toml names, so only the host side differs.
       #
-      # Applied on first start only — bootstrap is a plain INSERT with no
-      # upsert, so editing these files does nothing to a database that already
-      # exists. Use ./rauthy-local.sh --reset to start over.
+      # Clients are reconciled on every start. The user is only seeded into an
+      # empty database, so use ./rauthy-local.sh --reset after changing it.
       - ./bootstrap-local:/app/bootstrap:ro
       - rauthy-local-data:/app/data
     environment:

@@ -77,15 +77,15 @@ services:
       LEGACY_OWNER: outlinerkimstebel0000001
 
   rauthy:
-    image: ghcr.io/sebadob/rauthy:0.37.1
+    image: ghcr.io/sebadob/rauthy:0.38.0
     container_name: outliner-rauthy
     restart: unless-stopped
     # Deliberately no `ports:`, as with the backend.
     volumes:
       - ./rauthy/config.toml:/app/config.toml:ro
-      # Clients and the single user. Applied on first start only — bootstrap
-      # is a plain INSERT with no upsert — so later changes have to go through
-      # the admin UI.
+      # The clients, reconciled on every start (see bootstrap.reconcile in
+      # config.toml). On a first run also the single user, who is only ever
+      # seeded into an empty database.
       - ./rauthy/bootstrap:/app/bootstrap:ro
       # Holds the user account and the signing keys. Worth backing up: losing
       # it means re-creating the account, and every issued token stops

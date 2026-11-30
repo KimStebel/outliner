@@ -5,9 +5,9 @@
 #   ./deploy/stack-local.sh            build and start
 #   ./deploy/stack-local.sh --reset    throw away the databases first
 #
-# --reset matters for Rauthy in particular: bootstrap data is applied with a
-# plain INSERT against an empty database, so edits to its clients or users do
-# nothing to a database that already exists.
+# --reset matters for Rauthy's user: it is only seeded into an empty database,
+# so an edit to it does nothing to one that already exists. Clients are
+# reconciled on every start and need no reset.
 set -euo pipefail
 
 cd "$(dirname "$0")"

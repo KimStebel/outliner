@@ -277,7 +277,15 @@ fi
 echo "==> Uploading Caddy config and backend source"
 sshpass -e rsync -az \
   -e "ssh ${SSH_OPTS[*]}" \
-  deploy/Caddyfile deploy/docker-compose.yml "$USER@$HOST:$REMOTE_DIR/"
+  deploy/docker-compose.yml "$USER@$HOST:$REMOTE_DIR/"
+# In place, or the reload below never sees it. The Caddyfile is a single-file
+# bind mount, and those hold on to the inode they were started with. A plain
+# rsync writes a new file and renames it over the old one, so a running
+# container kept reading the previous Caddyfile, and a change that did not
+# also recreate the container silently did not take effect.
+sshpass -e rsync -az --inplace \
+  -e "ssh ${SSH_OPTS[*]}" \
+  deploy/Caddyfile "$USER@$HOST:$REMOTE_DIR/"
 sshpass -e rsync -az --chmod=F600 \
   -e "ssh ${SSH_OPTS[*]}" \
   deploy/rauthy.env "$USER@$HOST:$REMOTE_DIR/rauthy.env"
@@ -288,12 +296,22 @@ sshpass -e rsync -az --chmod=F700 \
   -e "ssh ${SSH_OPTS[*]}" \
   deploy/backup-doc.sh "$USER@$HOST:$REMOTE_DIR/backup-doc.sh"
 sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" "mkdir -p $REMOTE_DIR/rauthy"
-sshpass -e rsync -az \
-  -e "ssh ${SSH_OPTS[*]}" \
-  deploy/rauthy/config.toml "$USER@$HOST:$REMOTE_DIR/rauthy/"
-sshpass -e rsync -az --delete --chmod=F600 \
-  -e "ssh ${SSH_OPTS[*]}" \
-  "$BOOTSTRAP_DIR/" "$USER@$HOST:$REMOTE_DIR/rauthy/bootstrap/"
+# Itemized, so a change can be noticed: both are bind mounts, which `up -d`
+# does not look at, and Rauthy only reconciles clients.json when it starts.
+#
+# By checksum, because the bootstrap directory is rebuilt above on every
+# deploy and its timestamps are always new. Then a file is only sent (`>f`)
+# when its content differs, and a timestamp or permission difference alone
+# does not restart Rauthy.
+RAUTHY_CHANGES=$(
+  sshpass -e rsync -az --checksum --itemize-changes \
+    -e "ssh ${SSH_OPTS[*]}" \
+    deploy/rauthy/config.toml "$USER@$HOST:$REMOTE_DIR/rauthy/"
+  sshpass -e rsync -az --checksum --itemize-changes --delete --chmod=F600 \
+    -e "ssh ${SSH_OPTS[*]}" \
+    "$BOOTSTRAP_DIR/" "$USER@$HOST:$REMOTE_DIR/rauthy/bootstrap/"
+)
+RAUTHY_CHANGES=$(grep -E '^(>f|\*deleting)' <<<"$RAUTHY_CHANGES" || true)
 # Readable by the process that has to read it. Rauthy runs as 10001 and will
 # not read a file it has no access to — and says nothing when it cannot, so
 # the clients and the user were silently never created the first time this ran.
@@ -313,6 +331,13 @@ echo "==> Building and starting"
 sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" \
   "cd $REMOTE_DIR && docker compose up -d --build"
 
+if [[ -n $RAUTHY_CHANGES ]]; then
+  echo "==> Restarting Rauthy, for its changed configuration:"
+  sed 's/^/    /' <<<"$RAUTHY_CHANGES"
+  sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" \
+    "cd $REMOTE_DIR && docker compose restart rauthy"
+fi
+
 # The Caddyfile is a bind mount, so changing it does not change the container
 # and `up -d` leaves it running with the old config. Without this, a config
 # change silently does not take effect.
@@ -330,6 +355,15 @@ sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" \
    systemctl list-timers outliner-backup.timer --no-pager | sed -n 2p"
 
 echo "==> Reloading Caddy config"
+# Proof that the reload read this deploy's Caddyfile, not an older one the
+# container was still holding on to.
+LIVE_CADDYFILE=$(sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" \
+  "cd $REMOTE_DIR && docker compose exec -T caddy sha256sum /etc/caddy/Caddyfile" | cut -d' ' -f1)
+if [[ $LIVE_CADDYFILE != "$(sha256sum deploy/Caddyfile | cut -d' ' -f1)" ]]; then
+  echo "    The Caddy container does not see this Caddyfile; recreating it." >&2
+  sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" \
+    "cd $REMOTE_DIR && docker compose up -d --force-recreate caddy"
+fi
 sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" \
   "cd $REMOTE_DIR && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile 2>&1 | tail -1 && docker compose ps"
 

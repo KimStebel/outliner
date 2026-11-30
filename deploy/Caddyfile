@@ -79,19 +79,49 @@
 #
 # The address defaults to an unpublished port, so the local stack, which does
 # not set it, still parses this file and simply never reaches the block.
+#
+# Behind Rauthy's forward auth, with the `nutrition` client from
+# rauthy/bootstrap/clients.json: the same accounts as the outliner, and the
+# same login page, at https://outliner.stebel.kim/auth/. Every request is
+# checked against an encrypted session cookie that Rauthy sets on this host
+# through the callback below, after login.
 {$NUTRITION_ADDRESS::8081} {
 	encode zstd gzip
 
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "no-referrer"
-		X-Frame-Options "DENY"
-		# Regenerated in place under the same names, so always revalidate.
-		Cache-Control "no-cache"
-		-Server
+	# Where Rauthy sets that cookie. Must be the client's first redirect URI,
+	# and must not be a path the site itself uses.
+	handle /oidc/callback {
+		reverse_proxy rauthy:8080 {
+			rewrite /auth/v1/clients/nutrition/forward_auth/callback?{query}
+		}
 	}
 
-	root * /srv-nutrition
-	file_server
+	handle {
+		# Every other request is asked of Rauthy first. Without a valid
+		# session it answers with a redirect to the login page, which Caddy
+		# passes on, and the file is never served.
+		#
+		# The login page has to be reached through this same Caddy: the login
+		# state is bound to the client's IP as Caddy reports it, and the
+		# callback is refused if the two differ. Both hosts are IPv4-only for
+		# the same reason — a browser using IPv6 for one and IPv4 for the
+		# other would fail.
+		forward_auth rauthy:8080 {
+			uri /auth/v1/clients/nutrition/forward_auth?redirect_state=302
+		}
+
+		header {
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "no-referrer"
+			X-Frame-Options "DENY"
+			# Regenerated in place under the same names, so always revalidate.
+			# `private`, now that the pages are behind a login.
+			Cache-Control "private, no-cache"
+			-Server
+		}
+
+		root * /srv-nutrition
+		file_server
+	}
 }

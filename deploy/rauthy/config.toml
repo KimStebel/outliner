@@ -55,10 +55,20 @@ refresh_token_lifetime = '30d'
 jwk_autorotate_cron = '0 30 3 1 * * *'
 
 [bootstrap]
-# Clients and users are declared as JSON in ./bootstrap, applied on first
-# start against an empty database. Keeping them in the repo means the local
-# and production setups cannot quietly differ.
+# Clients and users are declared as JSON in ./bootstrap. Keeping them in the
+# repo means the local and production setups cannot quietly differ.
 bootstrap_dir = 'bootstrap'
+# Re-apply clients.json (and groups, roles, scopes) on every start, not only
+# against an empty database: missing clients are created, changed ones
+# updated, nothing deleted. So the file is the truth for clients, and an edit
+# made in the admin UI to a field it covers is undone on the next restart.
+#
+# Users are *not* reconciled. users.json still only seeds an empty database,
+# and accounts are otherwise managed in the admin UI.
+#
+# Takes effect on a restart; deploy.sh restarts Rauthy when this file or the
+# bootstrap data changed.
+reconcile = true
 
 [logging]
 level = 'info'
