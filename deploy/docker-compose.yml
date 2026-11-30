@@ -32,9 +32,12 @@ services:
       # rather than a hostname. Naming the host here is what makes Caddy get a
       # certificate for it.
       SITE_ADDRESS: outliner.stebel.kim
+      # Unrelated static pages sharing this Caddy for now. See the Caddyfile.
+      NUTRITION_ADDRESS: nutrition.stebel.kim
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./site:/srv:ro
+      - ./nutrition:/srv-nutrition:ro
       # Certificates live here. Losing this volume means re-issuing on every
       # restart, which runs into Let's Encrypt rate limits.
       - caddy-data:/data

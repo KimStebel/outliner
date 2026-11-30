@@ -206,6 +206,20 @@ sshpass -e rsync -az --delete \
   -e "ssh ${SSH_OPTS[*]}" \
   dist/ "$USER@$HOST:$REMOTE_DIR/site/"
 
+# Nutrition day plans, served at nutrition.stebel.kim by the same Caddy. Only
+# the generated HTML: the .txt sources beside it are not for publishing.
+NUTRITION_DIR=../nutrition/days
+echo "==> Uploading nutrition pages"
+sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" "mkdir -p $REMOTE_DIR/nutrition"
+if [[ -d $NUTRITION_DIR ]]; then
+  sshpass -e rsync -az --delete --chmod=D755,F644 \
+    --include '*.html' --exclude '*' \
+    -e "ssh ${SSH_OPTS[*]}" \
+    "$NUTRITION_DIR/" "$USER@$HOST:$REMOTE_DIR/nutrition/"
+else
+  echo "    $NUTRITION_DIR not found; leaving what is on the server" >&2
+fi
+
 # -- the provider's bootstrap data -------------------------------------------
 
 # Staged locally so the client definition is the only thing rsynced, rather
@@ -320,4 +334,5 @@ sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" \
   "cd $REMOTE_DIR && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile 2>&1 | tail -1 && docker compose ps"
 
 echo "==> Done. https://outliner.stebel.kim"
+echo "    Nutrition pages: https://nutrition.stebel.kim"
 echo "    Sign in with the account in $RAUTHY_USER."
