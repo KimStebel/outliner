@@ -207,13 +207,14 @@ sshpass -e rsync -az --delete \
   dist/ "$USER@$HOST:$REMOTE_DIR/site/"
 
 # Nutrition day plans, served at nutrition.stebel.kim by the same Caddy. Only
-# the generated HTML: the .txt sources beside it are not for publishing.
+# the generated HTML and its favicon: the .txt sources beside them are not for
+# publishing.
 NUTRITION_DIR=../nutrition/days
 echo "==> Uploading nutrition pages"
 sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" "mkdir -p $REMOTE_DIR/nutrition"
 if [[ -d $NUTRITION_DIR ]]; then
   sshpass -e rsync -az --delete --chmod=D755,F644 \
-    --include '*.html' --exclude '*' \
+    --include '*.html' --include 'favicon.svg' --exclude '*' \
     -e "ssh ${SSH_OPTS[*]}" \
     "$NUTRITION_DIR/" "$USER@$HOST:$REMOTE_DIR/nutrition/"
 else
