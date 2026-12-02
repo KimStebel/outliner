@@ -32,7 +32,7 @@
     "access_token_alg": "EdDSA",
     "id_token_alg": "EdDSA",
     "auth_code_lifetime": 60,
-    "access_token_lifetime": 3600,
+    "access_token_lifetime": 86400,
     "scopes": ["openid", "email"],
     "default_scopes": ["openid", "email"],
     "force_mfa": false,

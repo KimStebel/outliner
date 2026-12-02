@@ -101,11 +101,13 @@
 		# session it answers with a redirect to the login page, which Caddy
 		# passes on, and the file is never served.
 		#
-		# The login page has to be reached through this same Caddy: the login
-		# state is bound to the client's IP as Caddy reports it, and the
-		# callback is refused if the two differ. Both hosts are IPv4-only for
-		# the same reason — a browser using IPv6 for one and IPv4 for the
-		# other would fail.
+		# The login page is reached through this same Caddy. With Rauthy's
+		# `session_validate_ip` on, the login state is bound to the client's
+		# IP as Caddy reports it and the callback is refused if the two
+		# differ, which is also why both hosts are IPv4-only: a browser using
+		# IPv6 for one and IPv4 for the other would fail. rauthy/config.toml
+		# turns that check off, so this no longer bites, but keep it in mind
+		# before turning it back on.
 		forward_auth rauthy:8080 {
 			uri /auth/v1/clients/nutrition/forward_auth?redirect_state=302
 		}

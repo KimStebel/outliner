@@ -34,6 +34,13 @@ nodes = ['1 localhost:8100 localhost:8200']
 # Rauthy's own root would otherwise answer requests; it never sees them here,
 # because Caddy and Vite only route /auth/* to it.
 redirect_root_to_account = false
+# Rauthy binds every session to the IP it was created from by default, and
+# drops it when the address changes, as it does on mobile data or when the ISP
+# hands out a new one. That would cut the 30 day sessions under [lifetimes]
+# short for no real gain: nothing behind this login is sensitive. The same
+# switch also governs the forward-auth login callback's IP check, see the
+# nutrition block in the Caddyfile.
+session_validate_ip = false
 
 [user_registration]
 # One user, created by bootstrap. Note this has to be set explicitly: the
@@ -47,6 +54,21 @@ enable = false
 # possible. A 30 day refresh token gets the same effect: the app refreshes
 # silently in the background and a password is only needed once a month.
 refresh_token_lifetime = '30d'
+
+# Rauthy's own login session, the one behind its login page. Defaults are a
+# 10h maximum and a 90m idle timeout. Neither app holds anything sensitive, so
+# a password once a month is enough: both are 30 days, since a shorter idle
+# timeout would end the session first.
+#
+# This *is* the nutrition site's session. Its forward-auth cookie only names
+# this session, expires with it, and is checked against both limits on every
+# request (which also counts as activity for the idle timeout); the client's
+# access_token_lifetime plays no part.
+#
+# Sessions are not bound to the client's IP: see `session_validate_ip` under
+# [access].
+session_lifetime = '30d'
+session_timeout = '30d'
 
 # Default. Stated here because it is load-bearing: the signing keys rotate on
 # the 1st of each month and this cannot be disabled, so any consumer that
