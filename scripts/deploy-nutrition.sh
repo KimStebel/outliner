@@ -44,10 +44,18 @@ export SSHPASS
 
 echo "==> Publishing nutrition pages from $NUTRITION_DIR"
 sshpass -e ssh "${SSH_OPTS[@]}" "$USER@$HOST" "mkdir -p $REMOTE_DIR/nutrition"
-sshpass -e rsync -az --delete --chmod=D755,F644 --itemize-changes \
+# Capture the output before filtering it: piped straight into the filter, a
+# failed rsync printed nothing it recognised and so reported "nothing changed".
+if ! out=$(sshpass -e rsync -az --delete --chmod=D755,F644 --itemize-changes \
   --include '*.html' --include 'favicon.svg' --exclude '*' \
   -e "ssh ${SSH_OPTS[*]}" \
-  "$NUTRITION_DIR/" "$USER@$HOST:$REMOTE_DIR/nutrition/" |
-  { grep -E '^(<f|\*deleting)' || echo "nothing changed"; } |
-  sed 's/^/    /'
+  "$NUTRITION_DIR/" "$USER@$HOST:$REMOTE_DIR/nutrition/" 2>&1); then
+  sed 's/^/    /' <<<"$out" >&2
+  echo "Upload failed, so the site was not updated." >&2
+  if grep -q -- '--chmod' <<<"$out"; then
+    echo "This rsync does not support --chmod (macOS's built-in one doesn't): brew install rsync" >&2
+  fi
+  exit 1
+fi
+{ grep -E '^(<f|\*deleting)' <<<"$out" || echo "nothing changed"; } | sed 's/^/    /'
 echo "    https://nutrition.stebel.kim"
