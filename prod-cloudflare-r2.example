@@ -1,0 +1,3 @@
+accountId: <cloudflare account id>
+key: <r2 access key id>
+secret: <r2 secret access key>
